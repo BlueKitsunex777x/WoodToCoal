@@ -7,7 +7,9 @@ using UnityEngine;
 
 // Can smelt logs into charcoal
 [BepInPlugin("com.BlueKitsunex777x.woodtocharcoal", "Wood To Charcoal", "1.0.0")]
-[BepInDependency(Core.Guid)]               // hard dependency on the toolbox; won't load without it
+// hard dependency on the toolbox; won't load without it
+[BepInDependency(Core.Guid)]
+[BepInDependency(KitsuneLibrary.Guid)]
 public class WoodToCharcoalPlugin : BaseUnityPlugin
 {
     public static bool Enabled = PlayerPrefs.GetInt("WoodToCharcoal_Enabled", 1) != 0;
@@ -20,7 +22,8 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
     
     private void Awake()
     {
-        if (!BSMKCheck.Passed(this)) return;   // the BSMK check, keep it first. see BSMKCheck.cs
+        // the BSMK check, keep it first. see BSMKCheck.cs
+        if (!BSMKCheck.Passed(this)) return;
 
         try { new Harmony("com.BlueKitsunex777x.woodtocharcoal").PatchAll(); L.Info("loaded"); }
         catch (Exception e) { L.Err("PatchAll", e); }

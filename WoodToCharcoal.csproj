@@ -14,5 +14,6 @@
   <ItemGroup>
     <!-- <EmbeddedResource Include="icon.png"><LogicalName>icon.png</LogicalName></EmbeddedResource> -->
     <EmbeddedResource Include="icons/charcoal.png"><LogicalName>icons/charcoal.png</LogicalName></EmbeddedResource>
+    <Reference Include="KitsuneLibrary"><HintPath>$(GameDir)/BepInEx/plugins/KitsuneLibrary.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 </Project>
