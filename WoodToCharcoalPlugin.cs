@@ -16,7 +16,7 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
     public static int CharcoalOutput = PlayerPrefs.GetInt("WoodToCharcoal_CharcoalOutput", 4);
 
     public static bool _savedEnabled = Enabled;
-    public static int _savedCharcoalOutput = CharcoalOutput;
+    // public static int _savedCharcoalOutput = CharcoalOutput;
     private bool _wasInWorld;
     private float _next;
     
@@ -45,7 +45,7 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
                 L.Info($"enabled = {on}");
             },
             Config = new ModConfig()
-                .Stepper("Coal Output", 2, 10, () => _savedCharcoalOutput, SetCharcoalOutput, 1, "Amount of charcoal you get from smelting wood in the furnace")
+                .Stepper("Coal Output", 2, 10, () => CharcoalOutput, SetCharcoalOutput, 1, "Amount of charcoal you get from smelting wood in the furnace")
                 .Button("Creative worlds", "Give Charcoal", Give, "Gives 100 Charcoal")
         });
         L.Log("added to the mods menu, now waiting for a world to load");
@@ -63,27 +63,28 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
         // so just check every 3 sec. unscaledTime so it still runs while paused
         if (Time.unscaledTime < _next) return;
         _next = Time.unscaledTime + 3f;
-        ModRecipes.AddFurnaceRecipe("Charcoal", "Bark", "Charcoal", WoodToCharcoalPlugin._savedCharcoalOutput);
+        ModRecipes.AddFurnaceRecipe("Charcoal", "Bark", "Charcoal", CharcoalOutput);
     }
 
     // Saves any edit made to mods config while in-game?
     private static void ApplySaved()
     {
-        // if (BSWorld.InWorld)
-        // {
-        //     L.Info("saved, used from the next world load");
-        //     return;
-        // }
+        if (BSWorld.InWorld)
+        {
+            L.Info("saved, used from the next world load");
+            return;
+        }
         Enabled = _savedEnabled;
-        CharcoalOutput = _savedCharcoalOutput;
+        // CharcoalOutput = _savedCharcoalOutput;
     }
 
     private static void SetCharcoalOutput(int value)
     {
-        _savedCharcoalOutput = value;
+        L.Log($"SetCharcoalOutput: Setting CharcoalOutput = '{CharcoalOutput}' => '{value}'");
+        CharcoalOutput = value;
         PlayerPrefs.SetInt("WoodToCharcoal_CharcoalOutput", value);
         PlayerPrefs.Save();
-        ModRecipes.Refresh("Wood To Coal");
+        ModRecipes.Refresh("Charcoal", CharcoalOutput);
         ApplySaved();
     }
 
@@ -138,67 +139,75 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
             try
             {
                 RecipeManager recipeManager = FurnaceManager();
-                if (recipeManager == null || recipeManager.recipeList == null || recipeManager.recipeList.Count == 0) return;
-                if (recipeManager == _addedTo && recipeManager.recipeList.Contains(_modRecipes.Count > 0 ? _modRecipes[0] : null)) return;
+                if (recipeManager == null || recipeManager.recipeList == null || recipeManager.recipeList.Count == 0) { L.Log($"AddFurnaceRecipe: There is nothing"); return; }
+                if (recipeManager == _addedTo && !recipeManager.recipeList.Exists(recipe => recipe.name == _recipeName))
+                {
+                    L.Log($"AddFurnaceRecipe: Recipe '{_recipeName}' already exists, updating count => '{_count}'");
+                    Refresh(_recipeName, _count);
+                    return;
+                }
 
-                L.Log(recipeManager == _addedTo ? "mod recipe went missing, adding it again" : $"new furnace manager {recipeManager.name} with {recipeManager.recipeList.Count} recipes");
+                L.Log(recipeManager == _addedTo ? "AddFurnaceRecipe: mod recipe went missing, adding it again" : $"AddFurnaceRecipe: new furnace manager {recipeManager.name} with {recipeManager.recipeList.Count} recipes");
                 Recipe template = Template(recipeManager);
-                if (template == null) { L.Warn("no furnace recipe to copy the layout from yet"); return; }
+                if (template == null) { L.Warn("AddFurnaceRecipe: no furnace recipe to copy the layout from yet"); return; }
                 if (_matcherFI == null) _matcherFI = AccessTools.Field(typeof(RecipeManager), "matcher");
                 object matcher = _matcherFI?.GetValue(recipeManager);
-                L.Log(matcher != null ? "got the matcher (" + matcher.GetType().Name + ")" : "matcher is null, recipe wont smelt!");
+                L.Log(matcher != null ? "AddFurnaceRecipe: got the matcher (" + matcher.GetType().Name + ")" : "AddFurnaceRecipe: matcher is null, recipe wont smelt!");
 
                 _modRecipes.Clear();
                 InvGameItem input = InvDatabase.CreateItem(_input, 0, 1);
                 InvGameItem result = InvDatabase.CreateItem(_output, 0, 1);
-                L.Log($"item: input = {input?.name ?? "NULL"}, charcoal = {result?.name ?? "NULL"}");
+                L.Log($"AddFurnaceRecipe: item: input = {input?.name ?? "NULL"}, output = {result?.name ?? "NULL"}");
                 
-                if (input == null || input.baseItem == null || result == null) { L.Log($"item name is wrong, giving up"); return; }
+                if (input == null || input.baseItem == null || result == null) { L.Log($"AddFurnaceRecipe: item name is wrong, giving up"); return; }
                 Recipe had = recipeManager.recipeList.Find(recipe => recipe != null && recipe.name == _recipeName);
 
-                if (had != null) { _modRecipes.Add(had); L.Log($"recipe was already in the list, reusing it"); }
+                if (had != null) { _modRecipes.Add(had); L.Log($"AddFurnaceRecipe: recipe was already in the list, reusing it"); }
                 else
                 {
                     var grid = (InvGameItem[,])template.ingredients.Clone();
                     for (int x = 0; x < grid.GetLength(0); x++)
                         for (int y = 0; y < grid.GetLength(1); y++)
-                            if (grid[x, y] != null && grid[x, y].name != "Energy") { L.Log($"slot {x}, {y}: {grid[x, y].name} -> {input.name}"); grid[x, y] = input; }
-                            else if (grid[x, y] != null) L.Log($"slot {x}, {y}: fuel, left alone");
+                            if (grid[x, y] != null && grid[x, y].name != "Energy") { L.Log($"AddFurnaceRecipe: slot {x}, {y}: {grid[x, y].name} -> {input.name}"); grid[x, y] = input; }
+                            else if (grid[x, y] != null) L.Log($"AddFurnaceRecipe: slot {x}, {y}: fuel, left alone");
                     
-                    result.count = WoodToCharcoalPlugin._savedCharcoalOutput;
+                    result.count = CharcoalOutput;
                     var recipe = new Recipe(grid) { result = result, name = _recipeName, custom = true, minutes = template.minutes, };
                     recipe.result.count = _count;
 
                     recipeManager.recipeList.Add(recipe);
-                    L.Log($"1/3 added to recipeList");
+                    L.Log($"AddFurnaceRecipe: 1/3 added to recipeList");
                     if (recipeManager.categorized != null)
                     {
                         var category = result.baseItem.category;
                         if (!recipeManager.categorized.TryGetValue(category, out var list) || list == null) { list = []; recipeManager.categorized[category] = list; }
                         list.Add(recipe);
-                        L.Log($"2/3 added to categorized under {category}");
+                        L.Log($"AddFurnaceRecipe: 2/3 added to categorized under {category}");
                     }
-                    else L.Log("2/3 skipped, no categorized on this manager");
+                    else L.Log("AddFurnaceRecipe: 2/3 skipped, no categorized on this manager");
                     var add = matcher?.GetType().GetMethod("Add");
                     add?.Invoke(matcher, [recipe]);
-                    L.Log(add != null ? $"3/3 added to the matcher" : $"3/3 Failed, no Add on the matcher");
+                    L.Log(add != null ? $"AddFurnaceRecipe: 3/3 added to the matcher" : $"3/3 Failed, no Add on the matcher");
                     _modRecipes.Add(recipe);
                 }
                 _addedTo = recipeManager;
                 Refresh();
-                L.Info($"added the log -> {_recipeName} furnace recipe (copied layout of '{template.name}', {template.minutes} min)");
+                L.Info($"AddFurnaceRecipe: added the log -> {_recipeName} furnace recipe (copied layout of '{template.name}', {template.minutes} min)");
             }
-            catch (Exception e) { L.Err($"AddFurnaceRecipe", e); }
+            catch (Exception e) { L.Err($"AddFurnaceRecipe:", e); }
         }
 
-        public static void Refresh(string _recipeName = null)
+        public static void Refresh(string _recipeName = null, int _count = 0)
         {
-            L.Log($"refresh: {_modRecipes.Count} recipe(s), hidden = {!WoodToCharcoalPlugin._savedEnabled}");
+            L.Log($"Refresh: {_modRecipes.Count} recipe(s), hidden = {!_savedEnabled}");
             foreach (Recipe recipe in _modRecipes)
             {
-                recipe.hidden = !WoodToCharcoalPlugin._savedEnabled;
-                if (recipe.result != null) L.Log($"refresh: input: {recipe.ingredients} output: {recipe.result} count: {recipe.result.count}");
-                if (recipe.name == _recipeName) recipe.result.count = WoodToCharcoalPlugin._savedCharcoalOutput;
+                recipe.hidden = !_savedEnabled;
+                if (recipe.result == null) { L.Log($"Refresh: No Recipes"); return; }
+                L.Log($"Refresh: input: {recipe.ingredients[0,0].name} output: {recipe.result.name} count: {recipe.result.count} => {_count}");
+                if (_count == 0) _count = recipe.result.count;
+                if (recipe.name == _recipeName) recipe.result.count = _count;
+                L.Log($"Refresh: {recipe.name} vs {_recipeName}");
             }
         }
     }
