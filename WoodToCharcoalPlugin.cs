@@ -101,6 +101,8 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
         private static readonly List<Recipe> _modRecipes = [];
         private static RecipeManager _addedTo;
         private static System.Reflection.FieldInfo _matcherFI;
+        
+        public static readonly string[] Logs = ["Bark", "Birch Bark", "Palm Bark", "Space Bark", "Lost Bark", "Dead Bark"];
 
         public static bool IsModRecipe(Recipe _recipe) => _recipe != null && _modRecipes.Contains(_recipe);
 
@@ -209,6 +211,43 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
                 if (recipe.name == _recipeName) recipe.result.count = _count;
                 L.Log($"Refresh: {recipe.name} vs {_recipeName}");
             }
+        }
+    }
+
+
+    [HarmonyPatch(typeof(RecipeManager), nameof(RecipeManager.search), [typeof(Recipe)])]
+    internal static class AnyLogPatch
+    {
+        private static bool _asking;
+
+        private static void Postfix(RecipeManager __instance, Recipe recipe, ref IRecipe __result)
+        {
+            if(!WoodToCharcoalPlugin.Enabled) { L.Log($"AnyLogPatch: Mod is disabled"); return; }
+            if(__result != null || _asking || !WoodToCharcoalPlugin.Enabled || recipe?.ingredients == null) return;
+
+            try
+            {
+                var grid = (InvGameItem[,])recipe.ingredients.Clone();
+                bool swapped = false;
+                for (int x = 0; x < grid.GetLength(0); x++)
+                    for (int y = 0; y < grid.GetLength(1); y++)
+                    {
+                        InvGameItem item = grid[x, y];
+                        if (item == null || item.name == ModRecipes.Logs[0] || Array.IndexOf(ModRecipes.Logs, item.name) < 0) continue;
+                        InvGameItem bark = InvDatabase.CreateItem(ModRecipes.Logs[0], 0, item.count);
+                        if (bark == null) return;
+                        L.Log($"AnyLogPatch: slot {x}, {y}: {item.count} x {item.name} treated as bark");
+                        grid[x, y] = bark;
+                        swapped = true;
+                    }
+                if (!swapped) return;
+                _asking = true;
+                Recipe found = (Recipe)__instance.search(new Recipe(grid));
+                if (ModRecipes.IsModRecipe(found)) { __result = found; L.Log($"AnyLogPatch: log swap matched, smelting into charcoal"); }
+                else L.Log($"AnyLogPatch: log swap didn't match ours ({found?.name ?? "nothing"}), left it");
+            }
+            catch (Exception e) { L.Err("AnyLogPatch: ", e); }
+            finally { _asking = false; }
         }
     }
 }
