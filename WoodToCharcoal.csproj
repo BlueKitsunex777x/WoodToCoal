@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <AssemblyName>WoodToCharcoal</AssemblyName>
+    <AssemblyName>Wood To Charcoal</AssemblyName>
     <Version>1.0.0</Version>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>latest</LangVersion>
