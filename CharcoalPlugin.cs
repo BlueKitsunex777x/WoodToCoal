@@ -7,15 +7,15 @@ using HarmonyLib;
 using UnityEngine;
 
 // Can smelt logs into charcoal
-[BepInPlugin("com.BlueKitsunex777x.woodtocharcoal", "Wood To Charcoal", "1.0.0")]
+[BepInPlugin("com.BlueKitsunex777x.charcoal", "Charcoal", "1.0.0")]
 // hard dependency on the toolbox; won't load without it
 [BepInDependency(Core.Guid)]
 [BepInDependency(KitsuneLibrary.Guid)]
-public class WoodToCharcoalPlugin : BaseUnityPlugin
+public class CharcoalPlugin : BaseUnityPlugin
 {
     #region Settings
-    public static bool Enabled = PlayerPrefs.GetInt("WoodToCharcoal_Enabled", 1) != 0;
-    public static int CharcoalOutput = PlayerPrefs.GetInt("WoodToCharcoal_CharcoalOutput", 4);
+    public static bool Enabled = PlayerPrefs.GetInt("Charcoal_Enabled", 1) != 0;
+    public static int CharcoalOutput = PlayerPrefs.GetInt("Charcoal_CharcoalOutput", 4);
 
     public static bool _savedEnabled = Enabled;
     // public static int _savedCharcoalOutput = CharcoalOutput;
@@ -32,7 +32,7 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
         // the BSMK check, keep it first. see BSMKCheck.cs
         if (!BSMKCheck.Passed(this)) return;
 
-        try { new Harmony("com.BlueKitsunex777x.woodtocharcoal").PatchAll(); L.Info("loaded"); }
+        try { new Harmony("com.BlueKitsunex777x.charcoal").PatchAll(); L.Info("loaded"); }
         catch (Exception e) { L.Err("PatchAll", e); }
         L.Log("patches in: AnyLogPatch (RecipeMatcher.search), DoubleSmeltFix (CraftingOutputSlotSpeedUp.OnComplete)");
 
@@ -40,13 +40,13 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
         
         ModRegistry.Register(new ModInfo
         {
-            Name = "Wood To Charcoal",
+            Name = "Charcoal",
             Description = "Can smelt logs into charcoal",
             GetEnabled = () => Enabled,
             SetEnabled = on =>
             {
                 _savedEnabled = on;
-                PlayerPrefs.SetInt("WoodToCharcoal_Enabled", on ? 1 : 0);
+                PlayerPrefs.SetInt("Charcoal_Enabled", on ? 1 : 0);
                 PlayerPrefs.Save();
                 ApplySaved();
                 L.Info($"enabled = {on}");
@@ -97,7 +97,7 @@ public class WoodToCharcoalPlugin : BaseUnityPlugin
     {
         L.Log($"SetCharcoalOutput: Setting CharcoalOutput = '{CharcoalOutput}' => '{value}'");
         CharcoalOutput = value;
-        PlayerPrefs.SetInt("WoodToCharcoal_CharcoalOutput", value);
+        PlayerPrefs.SetInt("Charcoal_CharcoalOutput", value);
         PlayerPrefs.Save();
         ModRecipes.Refresh("Charcoal", CharcoalOutput);
         ApplySaved();
